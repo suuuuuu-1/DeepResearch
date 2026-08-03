@@ -1,8 +1,8 @@
-import json
 from langchain_anthropic import ChatAnthropic
 from ..state import State
 from ..config import Config
 from ..prompts import REFLECT_PROMPT
+from ..schemas import ReflectionResult
 
 
 def reflect(state: State) -> dict:
@@ -17,52 +17,35 @@ def reflect(state: State) -> dict:
     """
     llm = ChatAnthropic(model=Config.MODEL_NAME)
 
-    # 格式化搜索结果摘要
+    # 格式化搜索结果摘要（包含内容摘要）
     results_summary = ""
     for result in state['search_results']:
         results_summary += f"[{result['source_id']}] {result['title']}\n"
+        results_summary += f"内容: {result['content'][:400]}\n\n"
+
+    # 格式化已执行的搜索目的
+    queries_summary = ""
+    for q in state.get('search_queries', []):
+        queries_summary += f"- {q['query']} （目的：{q['purpose']}）\n"
 
     prompt = REFLECT_PROMPT.format(
         user_query=state['user_query'],
         num_results=len(state['search_results']),
-        results_summary=results_summary
+        results_summary=results_summary,
+        queries_summary=queries_summary
     )
 
-    response = llm.invoke(prompt)
+    structured_llm = llm.with_structured_output(ReflectionResult)
+    reflection = structured_llm.invoke(prompt)
 
-    try:
-        # 解析 JSON 响应
-        content = response.content.strip()
-        # 去掉 markdown 代码块
-        if content.startswith("```"):
-            content = content.split("```")[1]
-            if content.startswith("json"):
-                content = content[4:]
-        content = content.strip()
-        reflection = json.loads(content)
+    print(f"\n【反思评估】")
+    print(f"信息是否充足: {'是' if reflection.is_sufficient else '否'}")
+    if not reflection.is_sufficient:
+        print(f"缺失角度: {', '.join(reflection.missing_aspects)}")
+    print(f"理由: {reflection.reason}")
 
-
-        is_sufficient = reflection.get('is_sufficient', False)
-        missing_aspects = reflection.get('missing_aspects', [])
-        reason = reflection.get('reason', '')
-
-        print(f"\n【反思评估】")
-        print(f"信息是否充足: {'是' if is_sufficient else '否'}")
-        if not is_sufficient:
-            print(f"缺失角度: {', '.join(missing_aspects)}")
-        print(f"理由: {reason}")
-
-        return {
-            "is_sufficient": is_sufficient,
-            "missing_aspects": missing_aspects,
-            "iteration": state.get('iteration', 0) + 1
-        }
-
-    except json.JSONDecodeError:
-        print("反思解析失败，默认认为信息充足")
-        # 兜底：解析失败就认为充足，避免死循环
-        return {
-            "is_sufficient": True,
-            "missing_aspects": [],
-            "iteration": state.get('iteration', 0) + 1
-        }
+    return {
+        "is_sufficient": reflection.is_sufficient,
+        "missing_aspects": reflection.missing_aspects,
+        "iteration": state.get('iteration', 0) + 1
+    }

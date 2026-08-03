@@ -12,8 +12,9 @@ def research(state: State) -> dict:
     Returns:
         更新后的状态，包含 search_results
     """
-    all_results = []
-    seen_urls = set()  # 全局去重
+    # 保留上一轮结果，基础上累加
+    all_results = list(state.get('search_results', []))
+    seen_urls = {item['url'] for item in all_results}  # 全局去重
 
     for query_info in state['search_queries']:
         query = query_info['query']

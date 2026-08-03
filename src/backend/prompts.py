@@ -49,8 +49,10 @@ REFLECT_PROMPT = """
 
 用户问题：{user_query}
 
-当前已有的搜索结果数量：{num_results}
-搜索结果摘要：
+已执行的搜索查询：
+{queries_summary}
+
+当前已有{num_results} 条搜索结果：
 {results_summary}
 
 请评估：
@@ -62,12 +64,5 @@ REFLECT_PROMPT = """
   "is_sufficient": true/false,
   "missing_aspects": ["缺失角度1", "缺失角度2"],
   "reason": "评估理由"
-}}
-
-示例：
-{{
-  "is_sufficient": false,
-  "missing_aspects": ["缺少实际应用案例", "没有性能对比数据"],
-  "reason": "当前结果主要是理论介绍，缺少实践案例和性能数据"
 }}
 """
