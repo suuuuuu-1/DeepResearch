@@ -1,7 +1,8 @@
+import asyncio
 from src.backend import create_graph
 
 
-def main():
+async def main():
     """运行深度研究系统"""
 
     # 创建工作流
@@ -14,7 +15,7 @@ def main():
     print("=" * 60)
 
     # 执行流程（初始化所有 State 字段）
-    result = app.invoke({
+    result = await app.ainvoke({
         "user_query": user_query,
         "search_queries": [],
         "search_results": [],
@@ -43,4 +44,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

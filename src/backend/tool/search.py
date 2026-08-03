@@ -1,4 +1,5 @@
 import os
+import asyncio
 from typing import List
 from tavily import TavilyClient
 from ..state import SearchResult
@@ -31,4 +32,7 @@ def search(query:str,max_results:int=None)->List[SearchResult]:
         return results
     except Exception as e:
         print(f"搜索失败: {query} -> {str(e)}")
-        return [] 
+        return []
+
+async def async_search(query: str, max_results: int = None) -> List[SearchResult]:
+    return await asyncio.to_thread(search, query, max_results)
