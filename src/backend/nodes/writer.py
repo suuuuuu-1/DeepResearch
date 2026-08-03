@@ -4,7 +4,7 @@ from ..config import Config
 from ..prompts import WRITER_PROMPT
 
 
-def write_report(state: State) -> dict:
+async def write_report(state: State) -> dict:
     """
     基于搜索结果生成研究报告
 
@@ -31,7 +31,7 @@ URL: {result['url']}
         search_results=formatted_results
     )
 
-    response = llm.invoke(prompt)
+    response = await llm.ainvoke(prompt)
     final_report = response.content
 
     print("研究报告生成完成")

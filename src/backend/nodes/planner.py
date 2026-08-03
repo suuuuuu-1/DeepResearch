@@ -5,7 +5,7 @@ from ..prompts import PLANNER_PROMPT
 from ..schemas import SearchQueryList
 
 
-def plan_queries(state: State) -> dict:
+async def plan_queries(state: State) -> dict:
     """
     生成多条搜索查询
 
@@ -42,7 +42,7 @@ def plan_queries(state: State) -> dict:
         print(f"\n【生成初始查询】")
 
     structured_llm = llm.with_structured_output(SearchQueryList)
-    result = structured_llm.invoke(prompt)
+    result = await structured_llm.ainvoke(prompt)
     queries = [{"query": q.query, "purpose": q.purpose} for q in result.queries]
 
     # 限制查询数量

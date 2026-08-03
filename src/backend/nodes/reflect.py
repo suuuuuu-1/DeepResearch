@@ -5,7 +5,7 @@ from ..prompts import REFLECT_PROMPT
 from ..schemas import ReflectionResult
 
 
-def reflect(state: State) -> dict:
+async def reflect(state: State) -> dict:
     """
     反思节点：评估搜索结果是否充足
 
@@ -36,7 +36,7 @@ def reflect(state: State) -> dict:
     )
 
     structured_llm = llm.with_structured_output(ReflectionResult)
-    reflection = structured_llm.invoke(prompt)
+    reflection = await structured_llm.ainvoke(prompt)
 
     print(f"\n【反思评估】")
     print(f"信息是否充足: {'是' if reflection.is_sufficient else '否'}")
