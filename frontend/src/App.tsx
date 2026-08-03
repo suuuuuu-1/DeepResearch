@@ -32,6 +32,24 @@ function App() {
   const [sources, setSources]     = useState<Source[]>([])
   const [loading, setLoading]     = useState(false)
   const [iteration, setIteration] = useState(0)
+  const [copied, setCopied]       = useState(false)
+
+  const copyReport = async () => {
+    await navigator.clipboard.writeText(report)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const downloadMd = () => {
+    const slug = query.slice(0, 30).replace(/\s+/g, '-')
+    const blob = new Blob([report], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `research-${slug}.md`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   const startResearch = async () => {
     if (!query.trim() || loading) return
@@ -48,23 +66,28 @@ function App() {
         body: JSON.stringify({ query }),
       })
 
+      if (!res.ok) throw new Error(`请求失败: ${res.status}`)
+
       const reader = res.body!.getReader()
       const decoder = new TextDecoder()
+      let buffer = ''
 
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
-
-        const lines = decoder.decode(value).split('\n')
-        for (const line of lines) {
+        buffer += decoder.decode(value, { stream: true })
+        const events = buffer.split('\n\n')
+        buffer = events.pop() ?? ''
+        for (const event of events) {
+          const line = event.trim()
           if (!line.startsWith('data: ')) continue
-          const payload: StreamPayload = JSON.parse(line.slice(6))
-
-          setStatus(NODE_LABELS[payload.node] ?? `处理中: ${payload.node}`)
-
-          if (payload.data.iteration !== undefined) setIteration(payload.data.iteration)
-          if (payload.data.final_report)            setReport(payload.data.final_report)
-          if (payload.data.sources)                 setSources(payload.data.sources)
+          try {
+            const payload: StreamPayload = JSON.parse(line.slice(6))
+            setStatus(NODE_LABELS[payload.node] ?? `处理中: ${payload.node}`)
+            if (payload.data.iteration !== undefined) setIteration(payload.data.iteration)
+            if (payload.data.final_report)            setReport(payload.data.final_report)
+            if (payload.data.sources)                 setSources(payload.data.sources)
+          } catch { /* 忽略不完整片段 */ }
         }
       }
 
@@ -102,7 +125,17 @@ function App() {
 
       {report && (
         <div className="report">
-          <h2>研究报告</h2>
+          <div className="report-header">
+            <h2>研究报告</h2>
+            <div className="report-actions">
+              <button className="action-btn" onClick={copyReport}>
+                {copied ? '✅ 已复制' : '📋 复制'}
+              </button>
+              <button className="action-btn" onClick={downloadMd}>
+                ⬇️ 下载 .md
+              </button>
+            </div>
+          </div>
           <div className="markdown">
             <ReactMarkdown>{report}</ReactMarkdown>
           </div>

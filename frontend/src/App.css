@@ -72,6 +72,29 @@ h1 {
 
 .report h2 { font-size: 18px; margin-bottom: 16px; }
 
+.report-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.report-header h2 { margin-bottom: 0; }
+
+.report-actions { display: flex; gap: 8px; }
+
+.action-btn {
+  padding: 5px 12px;
+  font-size: 13px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.action-btn:hover { background: #f0f0f0; }
+
 .report pre {
   white-space: pre-wrap;
   word-break: break-word;

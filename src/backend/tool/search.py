@@ -35,4 +35,15 @@ def search(query:str,max_results:int=None)->List[SearchResult]:
         return []
 
 async def async_search(query: str, max_results: int = None) -> List[SearchResult]:
-    return await asyncio.to_thread(search, query, max_results)
+    for attempt in range(2):
+        try:
+            return await asyncio.wait_for(
+                asyncio.to_thread(search, query, max_results),
+                timeout=Config.SEARCH_TIMEOUT
+            )
+        except asyncio.TimeoutError:
+            print(f"搜索超时 ({attempt + 1}/2): {query}")
+        except Exception as e:
+            print(f"搜索异常 ({attempt + 1}/2): {query} -> {e}")
+    print(f"搜索最终失败，跳过: {query}")
+    return []
