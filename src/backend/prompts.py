@@ -11,19 +11,23 @@ PLANNER_PROMPT = """
 3. 返回 JSON 格式，不要其他内容
 
 返回格式：
-[
-  {{"query": "查询内容", "purpose": "查询目的"}},
-  {{"query": "查询内容", "purpose": "查询目的"}}
-]
+{{
+  "queries": [
+    {{"query": "查询内容", "purpose": "查询目的"}},
+    {{"query": "查询内容", "purpose": "查询目的"}}
+  ]
+}}
 
 示例：
 用户问题：什么是 LangGraph？
 返回：
-[
-  {{"query": "LangGraph official documentation tutorial", "purpose": "获取官方文档和教程"}},
-  {{"query": "LangGraph vs LangChain comparison", "purpose": "对比理解与其他工具的区别"}},
-  {{"query": "LangGraph real world use cases examples", "purpose": "了解实际应用场景"}}
-]
+{{
+  "queries": [
+    {{"query": "LangGraph official documentation tutorial", "purpose": "获取官方文档和教程"}},
+    {{"query": "LangGraph vs LangChain comparison", "purpose": "对比理解与其他工具的区别"}},
+    {{"query": "LangGraph real world use cases examples", "purpose": "了解实际应用场景"}}
+  ]
+}}
 """
 
 WRITER_PROMPT = """

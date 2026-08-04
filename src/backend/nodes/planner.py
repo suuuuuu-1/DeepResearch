@@ -3,6 +3,7 @@ from ..state import State
 from ..config import Config
 from ..prompts import PLANNER_PROMPT
 from ..schemas import SearchQueryList
+from ..structured_output import invoke_structured
 
 
 async def plan_queries(state: State) -> dict:
@@ -31,9 +32,11 @@ async def plan_queries(state: State) -> dict:
 请针对这些缺失角度，生成 2-3 条补充搜索查询（英文）。
 
 返回 JSON 格式：
-[
-  {{"query": "查询内容", "purpose": "查询目的"}}
-]
+{{
+  "queries": [
+    {{"query": "查询内容", "purpose": "查询目的"}}
+  ]
+}}
 """
         print(f"\n【生成补充查询】针对缺失角度: {', '.join(missing_aspects)}")
     else:
@@ -41,8 +44,7 @@ async def plan_queries(state: State) -> dict:
         prompt = PLANNER_PROMPT.format(user_query=state['user_query'])
         print(f"\n【生成初始查询】")
 
-    structured_llm = llm.with_structured_output(SearchQueryList)
-    result = await structured_llm.ainvoke(prompt)
+    result = await invoke_structured(llm, prompt, SearchQueryList)
     queries = [{"query": q.query, "purpose": q.purpose} for q in result.queries]
 
     # 限制查询数量

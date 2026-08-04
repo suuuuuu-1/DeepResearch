@@ -3,6 +3,7 @@ from ..state import State
 from ..config import Config
 from ..prompts import REFLECT_PROMPT
 from ..schemas import ReflectionResult
+from ..structured_output import invoke_structured
 
 
 async def reflect(state: State) -> dict:
@@ -35,8 +36,7 @@ async def reflect(state: State) -> dict:
         queries_summary=queries_summary
     )
 
-    structured_llm = llm.with_structured_output(ReflectionResult)
-    reflection = await structured_llm.ainvoke(prompt)
+    reflection = await invoke_structured(llm, prompt, ReflectionResult)
 
     print(f"\n【反思评估】")
     print(f"信息是否充足: {'是' if reflection.is_sufficient else '否'}")
