@@ -2,6 +2,10 @@
 
 基于 LangGraph 的反思式深度研究智能体。输入一个问题，自动规划搜索策略、并行检索资料、多轮反思补充、最终生成 Markdown 研究报告。
 
+## 界面预览
+
+![DeepResearch 前端界面](output/playwright/readme/deepresearch-ui.png)
+
 ## 核心流程
 
 ```
