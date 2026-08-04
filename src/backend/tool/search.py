@@ -13,7 +13,8 @@ def search(query:str,max_results:int=None)->List[SearchResult]:
         response=client.search(
             query=query,
             max_results=max_results,
-            search_depth="basic"
+            search_depth="advanced",
+            include_raw_content="markdown"
         )
         results=[]
         seen_urls=set()
@@ -26,6 +27,9 @@ def search(query:str,max_results:int=None)->List[SearchResult]:
                 'title':result.get('title',''),
                 'url':url,
                 'content':result.get('content',''),
+                'raw_content':result.get('raw_content') or '',
+                'score':float(result.get('score') or 0),
+                'search_query':query,
                 'source_id':f'S{idx+1}'
             })
         print(f"搜索完成: {query} -> 找到 {len(results)} 条结果")

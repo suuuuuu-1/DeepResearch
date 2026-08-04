@@ -1,4 +1,4 @@
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 class SearchQuery(TypedDict):
     query:str
@@ -9,6 +9,10 @@ class SearchResult(TypedDict):
     url:str
     content:str
     source_id:str
+    raw_content: NotRequired[str]
+    score: NotRequired[float]
+    search_query: NotRequired[str]
+    has_evidence: NotRequired[bool]
 
 class State(TypedDict):
     user_query:str

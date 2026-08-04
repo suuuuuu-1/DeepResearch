@@ -4,6 +4,7 @@ from ..config import Config
 from ..prompts import PLANNER_PROMPT
 from ..schemas import SearchQueryList
 from ..structured_output import invoke_structured
+from ..time_context import current_date_iso
 
 
 async def plan_queries(state: State) -> dict:
@@ -17,6 +18,8 @@ async def plan_queries(state: State) -> dict:
         更新后的状态，包含 search_queries
     """
     llm = ChatAnthropic(model=Config.MODEL_NAME)
+    current_date = current_date_iso()
+    current_year = current_date[:4]
 
     # 检查是否是补充查询（Reflection 后）
     missing_aspects = state.get('missing_aspects', [])
@@ -28,8 +31,11 @@ async def plan_queries(state: State) -> dict:
 {', '.join(missing_aspects)}
 
 原始问题：{state['user_query']}
+当前日期：{current_date}
 
 请针对这些缺失角度，生成 2-3 条补充搜索查询（英文）。
+涉及“当前、最新、现状、进展”时，查询必须以 {current_year} 年为时间基准，不能沿用旧年份。
+优先寻找官方资料、原始论文或权威机构的一手信息，不要只搜索新闻汇总和个人观点。
 
 返回 JSON 格式：
 {{
@@ -41,7 +47,11 @@ async def plan_queries(state: State) -> dict:
         print(f"\n【生成补充查询】针对缺失角度: {', '.join(missing_aspects)}")
     else:
         # 初始查询
-        prompt = PLANNER_PROMPT.format(user_query=state['user_query'])
+        prompt = PLANNER_PROMPT.format(
+            user_query=state['user_query'],
+            current_date=current_date,
+            current_year=current_year,
+        )
         print(f"\n【生成初始查询】")
 
     result = await invoke_structured(llm, prompt, SearchQueryList)

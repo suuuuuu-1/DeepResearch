@@ -2,6 +2,7 @@ from langchain_anthropic import ChatAnthropic
 from ..state import State
 from ..config import Config
 from ..prompts import WRITER_PROMPT
+from ..time_context import current_date_iso
 
 
 async def write_report(state: State) -> dict:
@@ -28,7 +29,8 @@ URL: {result['url']}
 
     prompt = WRITER_PROMPT.format(
         user_query=state['user_query'],
-        search_results=formatted_results
+        search_results=formatted_results,
+        current_date=current_date_iso(),
     )
 
     response = await llm.ainvoke(prompt)
