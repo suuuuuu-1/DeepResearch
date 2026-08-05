@@ -30,3 +30,10 @@ build/
 # 系统
 .DS_Store
 Thumbs.db
+
+# 本地面试准备资料
+interview-prep/
+
+# 本地接口调试文件（可能包含API Key）
+test.http
+*.http
