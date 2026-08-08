@@ -207,6 +207,64 @@ class ComparisonTests(unittest.TestCase):
 
         self.assertEqual(judge.quality_score, 62.0)
 
+    def test_audited_score_caps_judge_when_artifacts_contradict_full_marks(self):
+        result = CaseResult(
+            case_id="audited",
+            query="问题",
+            category="test",
+            required_domains=["official.example"],
+            duration_seconds=1,
+            iteration=1,
+            is_sufficient=True,
+            report="回答[S1]",
+            sources=[source("S1")],
+            deterministic=DeterministicScore(
+                report_present=True,
+                source_count_in_range=True,
+                has_citations=True,
+                citations_valid=True,
+                source_utilization=1,
+                evidence_integrity=True,
+                iteration_within_limit=True,
+                cited_source_ids=["S1"],
+                invalid_citation_ids=[],
+                required_domain_coverage=0,
+                missing_required_domains=["official.example"],
+                score=100,
+                passed=True,
+            ),
+        )
+        result.judge = JudgeScore(
+            correctness=5,
+            completeness=5,
+            evidence_grounding=5,
+            source_quality=5,
+            temporal_rigor=5,
+            analysis_depth=5,
+            rubric_assessments=[
+                RubricAssessment(criterion="官方来源", score=5, reason="误判")
+            ],
+            claim_assessments=[
+                ClaimAssessment(
+                    claim="无支持主张",
+                    verdict="unsupported",
+                    reason="引用不支持",
+                )
+            ],
+            source_assessments=[
+                SourceAssessment(
+                    source_id="S1",
+                    tier="secondary",
+                    reason="二手来源",
+                )
+            ],
+            reason="裁判错误地给出满分",
+        )
+
+        self.assertEqual(result.judge.quality_score, 100.0)
+        self.assertEqual(result.audited_quality_score, 65.0)
+        self.assertEqual(len(result.quality_adjustments), 4)
+
     def test_auditable_quality_rates(self):
         judge = JudgeScore(
             correctness=3,

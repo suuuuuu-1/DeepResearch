@@ -112,7 +112,7 @@ def build_case_report(
             "|---|---:|",
             f"| 执行状态 | {'失败' if result.error else '完成'} |",
             f"| 结构门禁 | {_pass_fail(score.passed)} |",
-            f"| 研究质量总分 | {f'{result.judge.quality_score:.2f}/100' if result.judge else '未评'} |",
+            f"| 审计后质量总分 | {f'{result.audited_quality_score:.2f}/100' if result.judge else '未评'} |",
             f"| 耗时 | {result.duration_seconds:.2f} 秒 |",
             f"| 有效来源数 | {len(result.sources)} |",
             f"| 反思轮次 | {result.iteration} |",
@@ -154,6 +154,24 @@ def build_case_report(
             )
     else:
         lines.append("旧结果未记录完整反思历史。")
+    lines.extend(["", "### 专家与工具轨迹", ""])
+    if result.agent_trace:
+        lines.extend(
+            [
+                "| 专家 | 回合 | 查询 | 来源 | 工具调用 | 错误 |",
+                "|---|---:|---:|---:|---|---|",
+            ]
+        )
+        for trace in result.agent_trace:
+            tools = " → ".join(trace.get("tool_calls", [])) or "-"
+            error = _table_text(trace.get("error", "")) or "-"
+            lines.append(
+                f"| {trace.get('agent_name', '-')} | {trace.get('turns', '-')} | "
+                f"{len(trace.get('search_queries', []))} | {trace.get('sources', 0)} | "
+                f"{tools} | {error} |"
+            )
+    else:
+        lines.append("该版本未记录多Agent工具轨迹。")
     lines.extend(
         [
             "",
@@ -198,7 +216,10 @@ def build_case_report(
     if result.judge:
         lines.extend(
             [
-                f"**研究质量总分：{result.judge.quality_score:.2f}/100**",
+                f"**审计后质量总分：{result.audited_quality_score:.2f}/100**",
+                "",
+                f"- 裁判原始加权分：{result.judge.quality_score:.2f}/100",
+                f"- 可审计指标分：{result.auditable_component_score if result.auditable_component_score is not None else '数据不足'}/100",
                 "",
                 "| 维度 | 权重 | 原始分 | 加权得分 |",
                 "|---|---:|---:|---:|",
@@ -208,6 +229,14 @@ def build_case_report(
                 f"| 来源质量 | 10% | {result.judge.source_quality}/5 | {result.judge.source_quality * 2:.1f}/10 |",
                 f"| 时间严谨性 | 10% | {result.judge.temporal_rigor}/5 | {result.judge.temporal_rigor * 2:.1f}/10 |",
                 f"| 分析深度 | 10% | {result.judge.analysis_depth}/5 | {result.judge.analysis_depth * 2:.1f}/10 |",
+                "",
+                "### 硬性封顶审计",
+                "",
+                *(
+                    [f"- {item}" for item in result.quality_adjustments]
+                    if result.quality_adjustments
+                    else ["- 未触发封顶规则"]
+                ),
                 "",
                 f"> 裁判说明：{result.judge.reason.strip()}",
                 "",
@@ -387,7 +416,7 @@ def build_run_report(run: EvalRun, case_report_dir: str | None = None) -> str:
     ]
 
     for result in run.results:
-        judge_score = result.judge.quality_score if result.judge else "未评"
+        judge_score = result.audited_quality_score if result.judge else "未评"
         rubric_coverage = _percent(result.judge.rubric_coverage_rate) if result.judge else "未评"
         claim_support = _percent(result.judge.claim_support_rate) if result.judge else "未评"
         case_label = result.case_id

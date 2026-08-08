@@ -22,6 +22,24 @@ def build_report(baseline: EvalRun, candidate: EvalRun) -> str:
     baseline_results = {result.case_id: result for result in baseline.results}
     candidate_results = {result.case_id: result for result in candidate.results}
     shared_ids = sorted(baseline_results.keys() & candidate_results.keys())
+    baseline_core_scores = [
+        result.audited_quality_score
+        for result in baseline.results
+        if result.suite == "core" and result.audited_quality_score is not None
+    ]
+    candidate_core_scores = [
+        result.audited_quality_score
+        for result in candidate.results
+        if result.suite == "core" and result.audited_quality_score is not None
+    ]
+    baseline_core_quality = (
+        round(sum(baseline_core_scores) / len(baseline_core_scores), 3)
+        if baseline_core_scores else None
+    )
+    candidate_core_quality = (
+        round(sum(candidate_core_scores) / len(candidate_core_scores), 3)
+        if candidate_core_scores else None
+    )
 
     lines = [
         "# DeepResearch 评测对比报告",
@@ -47,9 +65,9 @@ def build_report(baseline: EvalRun, candidate: EvalRun) -> str:
         f"{sum(result.deterministic.passed for result in candidate.results)} | - |",
         (
             "| 核心用例平均质量分 | "
-            f"{_display(baseline.summary.core_average_quality_score)} | "
-            f"{_display(candidate.summary.core_average_quality_score)} | "
-            f"{_delta(candidate.summary.core_average_quality_score, baseline.summary.core_average_quality_score)} |"
+            f"{_display(baseline_core_quality)} | "
+            f"{_display(candidate_core_quality)} | "
+            f"{_delta(candidate_core_quality, baseline_core_quality)} |"
         ),
         (
             "| 平均耗时（秒） | "
@@ -90,8 +108,8 @@ def build_report(baseline: EvalRun, candidate: EvalRun) -> str:
     for case_id in shared_ids:
         before = baseline_results[case_id]
         after = candidate_results[case_id]
-        before_quality = before.judge.quality_score if before.judge else None
-        after_quality = after.judge.quality_score if after.judge else None
+        before_quality = before.audited_quality_score
+        after_quality = after.audited_quality_score
         lines.append(
             f"| {case_id} | {'核心' if before.suite == 'core' else 'Smoke'} | "
             f"{'通过' if before.deterministic.passed else '失败'} | "

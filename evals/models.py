@@ -21,6 +21,8 @@ class SourceSnapshot(BaseModel):
     url: str
     content: str
     has_evidence: bool = False
+    agent_name: str | None = None
+    evidence_id: str | None = None
 
 
 class SearchQuerySnapshot(BaseModel):
@@ -158,6 +160,7 @@ class CaseResult(BaseModel):
     required_domains: list[str] = Field(default_factory=list)
     search_queries: list[SearchQuerySnapshot] = Field(default_factory=list)
     reflections: list[ReflectionSnapshot] = Field(default_factory=list)
+    agent_trace: list[dict] = Field(default_factory=list)
     missing_aspects: list[str] = Field(default_factory=list)
     duration_seconds: float = Field(ge=0)
     iteration: int = Field(ge=0)
@@ -169,6 +172,134 @@ class CaseResult(BaseModel):
     judge: JudgeScore | None = None
     judge_error: str | None = None
     error: str | None = None
+
+    @property
+    def audited_quality_dimensions(self) -> dict[str, int] | None:
+        """用可审计产物约束裁判自报分，避免内部结论与分数矛盾。"""
+        if self.judge is None:
+            return None
+        dimensions = {
+            "correctness": self.judge.correctness,
+            "completeness": self.judge.completeness,
+            "evidence_grounding": self.judge.evidence_grounding,
+            "source_quality": self.judge.source_quality,
+            "temporal_rigor": self.judge.temporal_rigor,
+            "analysis_depth": self.judge.analysis_depth,
+        }
+        verdicts = {item.verdict for item in self.judge.claim_assessments}
+        if verdicts & {"unsupported", "unverifiable"}:
+            dimensions["correctness"] = min(dimensions["correctness"], 3)
+            dimensions["evidence_grounding"] = min(
+                dimensions["evidence_grounding"], 2
+            )
+        elif "partial" in verdicts:
+            dimensions["evidence_grounding"] = min(
+                dimensions["evidence_grounding"], 4
+            )
+
+        rubric_scores = [item.score for item in self.judge.rubric_assessments]
+        if rubric_scores and min(rubric_scores) < 3:
+            dimensions["completeness"] = min(dimensions["completeness"], 3)
+        elif rubric_scores and min(rubric_scores) < 4:
+            dimensions["completeness"] = min(dimensions["completeness"], 4)
+
+        trusted_rate = self.judge.trusted_source_rate
+        if trusted_rate == 0:
+            dimensions["source_quality"] = min(dimensions["source_quality"], 2)
+        elif trusted_rate is not None and trusted_rate < 0.5:
+            dimensions["source_quality"] = min(dimensions["source_quality"], 3)
+        if any(
+            item.tier == "low_quality"
+            for item in self.judge.source_assessments
+        ):
+            dimensions["source_quality"] = min(dimensions["source_quality"], 4)
+
+        if self.required_domains and self.deterministic.required_domain_coverage < 1:
+            dimensions["source_quality"] = min(dimensions["source_quality"], 2)
+            dimensions["completeness"] = min(dimensions["completeness"], 4)
+        if self.judge.temporal_issues:
+            dimensions["temporal_rigor"] = min(dimensions["temporal_rigor"], 3)
+        return dimensions
+
+    @property
+    def audited_quality_score(self) -> float | None:
+        dimensions = self.audited_quality_dimensions
+        if dimensions is None:
+            return None
+        capped_weighted = (
+            dimensions["correctness"] * 25
+            + dimensions["completeness"] * 20
+            + dimensions["evidence_grounding"] * 25
+            + dimensions["source_quality"] * 10
+            + dimensions["temporal_rigor"] * 10
+            + dimensions["analysis_depth"] * 10
+        ) / 5
+        judge = self.judge
+        assert judge is not None
+        if not (
+            judge.rubric_assessments
+            and judge.claim_assessments
+            and judge.source_assessments
+        ):
+            return round(capped_weighted, 2)
+        rubric = judge.rubric_coverage_rate or 0
+        claims = judge.claim_support_rate or 0
+        trusted = judge.trusted_source_rate or 0
+        domain = self.deterministic.required_domain_coverage
+        temporal = 1.0 if not judge.temporal_issues else 0.0
+        auditable_component = (
+            rubric * 25
+            + claims * 35
+            + trusted * 20
+            + domain * 10
+            + temporal * 10
+        )
+        blended = judge.quality_score * 0.6 + auditable_component * 0.4
+        return round(min(capped_weighted, blended), 2)
+
+    @property
+    def auditable_component_score(self) -> float | None:
+        judge = self.judge
+        if not judge or not (
+            judge.rubric_assessments
+            and judge.claim_assessments
+            and judge.source_assessments
+        ):
+            return None
+        return round(
+            (judge.rubric_coverage_rate or 0) * 25
+            + (judge.claim_support_rate or 0) * 35
+            + (judge.trusted_source_rate or 0) * 20
+            + self.deterministic.required_domain_coverage * 10
+            + (10 if not judge.temporal_issues else 0),
+            2,
+        )
+
+    @property
+    def quality_adjustments(self) -> list[str]:
+        if self.judge is None or self.audited_quality_dimensions is None:
+            return []
+        raw = {
+            "correctness": self.judge.correctness,
+            "completeness": self.judge.completeness,
+            "evidence_grounding": self.judge.evidence_grounding,
+            "source_quality": self.judge.source_quality,
+            "temporal_rigor": self.judge.temporal_rigor,
+            "analysis_depth": self.judge.analysis_depth,
+        }
+        labels = {
+            "correctness": "事实正确性",
+            "completeness": "任务完整性",
+            "evidence_grounding": "证据支撑",
+            "source_quality": "来源质量",
+            "temporal_rigor": "时间严谨性",
+            "analysis_depth": "分析深度",
+        }
+        return [
+            f"{labels[key]}：裁判{raw[key]}分 → 审计封顶{value}分"
+            for key, value in self.audited_quality_dimensions.items()
+            if value < raw[key]
+        ]
 
 
 class RunMetadata(BaseModel):

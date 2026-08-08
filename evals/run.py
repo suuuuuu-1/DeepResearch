@@ -132,6 +132,20 @@ async def run_case(
                                     round=round_number,
                                 )
                             )
+                elif node_name == "research" and values.get("search_queries"):
+                    round_number = len(reflections) + 1
+                    search_queries = [
+                        item for item in search_queries if item.round != round_number
+                    ]
+                    for item in values["search_queries"]:
+                        if isinstance(item, dict) and item.get("query"):
+                            search_queries.append(
+                                SearchQuerySnapshot(
+                                    query=item["query"],
+                                    purpose=item.get("purpose", ""),
+                                    round=round_number,
+                                )
+                            )
                 elif node_name == "reflect":
                     reflections.append(
                         ReflectionSnapshot(
@@ -150,6 +164,8 @@ async def run_case(
                 url=source["url"],
                 content=source.get("content", ""),
                 has_evidence=source.get("has_evidence", False),
+                agent_name=source.get("agent_name"),
+                evidence_id=source.get("evidence_id"),
             )
             for source in result.get("search_results", [])
         ]
@@ -174,6 +190,7 @@ async def run_case(
             required_domains=case.required_domains,
             search_queries=search_queries,
             reflections=reflections,
+            agent_trace=result.get("agent_trace", []),
             missing_aspects=result.get("missing_aspects", []),
             duration_seconds=round(time.perf_counter() - started, 3),
             iteration=iteration,
@@ -221,10 +238,16 @@ def summarize(
 ) -> RunSummary:
     planned = total_cases if total_cases is not None else len(results)
     completed = [result for result in results if result.error is None]
-    judge_scores = [result.judge.quality_score for result in completed if result.judge]
+    judge_scores = [
+        result.audited_quality_score
+        for result in completed
+        if result.audited_quality_score is not None
+    ]
     core_results = [result for result in completed if result.suite == "core"]
     core_judge_scores = [
-        result.judge.quality_score for result in core_results if result.judge
+        result.audited_quality_score
+        for result in core_results
+        if result.audited_quality_score is not None
     ]
     costs = [
         result.usage.estimated_cost_usd
@@ -322,7 +345,7 @@ async def async_main(args: argparse.Namespace) -> None:
         print(
             f"[{index}/{total_cases}] [{case.id}] "
             f"gate={'pass' if result.deterministic.passed else 'fail'} "
-            f"quality={result.judge.quality_score if result.judge else '-'} "
+            f"quality={result.audited_quality_score if result.judge else '-'} "
             f"time={result.duration_seconds:.1f}s error={result.error or '-'}"
         )
         print(
