@@ -30,3 +30,64 @@ class SourceEvidence(BaseModel):
 
 class EvidenceBundle(BaseModel):
     sources: list[SourceEvidence] = Field(description="逐个来源提取的证据")
+
+
+class ResearchBrief(BaseModel):
+    agent_name: str = Field(description="简短稳定的英文专家名称")
+    objective: str = Field(description="该专家需要独立完成的研究目标")
+    questions: list[str] = Field(
+        min_length=1,
+        max_length=3,
+        description="该专家必须回答的具体子问题",
+    )
+    suggested_queries: list[str] = Field(
+        min_length=1,
+        max_length=3,
+        description="可作为起点的英文搜索查询，专家可自行调整",
+    )
+    required_domains: list[str] = Field(
+        default_factory=list,
+        description="应优先覆盖的官方或一手来源域名",
+    )
+
+
+class ResearchPlan(BaseModel):
+    briefs: list[ResearchBrief] = Field(
+        min_length=2,
+        max_length=3,
+        description="相互补充、避免重复的专家研究任务",
+    )
+    synthesis_requirements: list[str] = Field(
+        min_length=1,
+        max_length=6,
+        description="最终报告必须满足的综合要求",
+    )
+
+
+class SpecialistFinding(BaseModel):
+    claim: str = Field(description="证据能够支持的研究结论")
+    source_ids: list[str] = Field(
+        min_length=1,
+        description="支持该结论的本地来源编号",
+    )
+    caveat: str | None = Field(
+        default=None,
+        description="证据的时间、范围、冲突或其他限制",
+    )
+
+
+class SpecialistReport(BaseModel):
+    summary: str = Field(description="该专家对研究目标的简明结论")
+    findings: list[SpecialistFinding] = Field(
+        max_length=8,
+        description="逐条列出有证据支撑的发现",
+    )
+    selected_source_ids: list[str] = Field(
+        max_length=6,
+        description="最值得交给主报告使用的本地来源编号",
+    )
+    gaps: list[str] = Field(
+        default_factory=list,
+        max_length=5,
+        description="预算内仍无法获得可靠证据的缺口",
+    )
