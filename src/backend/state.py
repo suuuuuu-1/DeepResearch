@@ -32,3 +32,4 @@ class State(TypedDict):
     research_sources: NotRequired[list[SearchResult]]
     agent_trace: NotRequired[list[dict]]
     required_domains: NotRequired[list[str]]
+    core_required_domains: NotRequired[list[str]]
