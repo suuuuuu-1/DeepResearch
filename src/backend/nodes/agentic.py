@@ -23,9 +23,11 @@ async def plan_agent_team(state: State) -> dict:
 1. 专家之间减少重复，合起来必须覆盖用户问题的所有核心部分
 2. 第一个专家负责问题主线、官方/一手来源和时间事实；第二个专家负责补充角度、取舍、冲突、限制或反例
 3. 比较类问题安排一致维度和数字条件检查；政策类问题安排官方原文与实施时间检查
-4. required_domains只填写确实应优先搜索的官方域名，不要虚构域名
-5. 每个专家最多3个子问题和2条互补起始查询，后续由专家自主选择工具
-6. synthesis_requirements列出最终报告必须完成的综合任务，不能只是复述子问题
+4. 只有第一个专家填写required_domains，最多2个，按“政府/监管/标准机构 > 官方技术文档 > 厂商资料”排序；第二个专家必须留空以便开放检索
+5. required_domains表示最终必须覆盖的域名，不是普通偏好站点。新闻、咨询、测评、商业博客和内容聚合站一律不能填写
+6. 高风险或强数值问题优先识别公共机构/行业标准的一手域名，例如欧盟法规使用europa.eu、美国家庭能源使用energy.gov、Web/LLM安全使用owasp.org；例子只在主题相关时采用
+7. 每个专家最多3个子问题和2条互补起始查询，后续由专家自主选择工具
+8. synthesis_requirements列出最终报告必须完成的综合任务，不能只是复述子问题
 """
     plan = await invoke_structured(
         ChatAnthropic(model=Config.MODEL_NAME),
@@ -40,7 +42,16 @@ async def plan_agent_team(state: State) -> dict:
         if name in seen_names:
             name = f"{name}_{index}"
         seen_names.add(name)
-        normalized_briefs.append(brief.model_copy(update={"agent_name": name}))
+        normalized_briefs.append(
+            brief.model_copy(
+                update={
+                    "agent_name": name,
+                    "required_domains": (
+                        brief.required_domains[:2] if index == 1 else []
+                    ),
+                }
+            )
+        )
 
     queries = [
         {"query": query, "purpose": brief.objective}
@@ -176,19 +187,29 @@ def _select_sources(
 ) -> list[dict]:
     by_id = {source["source_id"]: source for source in sources}
     selected_ids = []
+    requested_rank = {
+        source_id: index for index, source_id in enumerate(requested_ids)
+    }
     for domain in required_domains:
-        match = next(
-            (
-                source
-                for source in sources
-                if (
-                    (urlparse(source["url"]).hostname or "").lower() == domain
-                    or (urlparse(source["url"]).hostname or "").lower().endswith(
-                        f".{domain}"
-                    )
+        matches = [
+            source
+            for source in sources
+            if (
+                (urlparse(source["url"]).hostname or "").lower() == domain
+                or (urlparse(source["url"]).hostname or "").lower().endswith(
+                    f".{domain}"
                 )
+            )
+        ]
+        match = max(
+            matches,
+            key=lambda source: (
+                source["source_id"] in requested_rank,
+                -requested_rank.get(source["source_id"], len(requested_ids)),
+                len(source.get("content", "")),
+                source.get("score", 0),
             ),
-            None,
+            default=None,
         )
         if match and match["source_id"] not in selected_ids:
             selected_ids.append(match["source_id"])
@@ -256,6 +277,7 @@ async def audit_evidence(state: State) -> dict:
 5. 若存在会实质影响回答的缺口且当前是第1轮，生成一个窄范围repair_brief
 6. repair_brief只解决最关键缺口，最多3个问题、2条查询；充分时必须为null
 7. selected_source_ids必须选择正文中确实包含关键结论的来源；仅有链接目录、营销摘要或泛泛介绍的页面不能作为主要证据
+8. 当同一官方域名有多个页面时，选择正文最直接、最完整的规范、指南或原始页面，不要选择浅层目录页
 """
     audit = await invoke_structured(
         ChatAnthropic(model=Config.MODEL_NAME),

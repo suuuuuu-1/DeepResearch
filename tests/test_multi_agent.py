@@ -64,6 +64,33 @@ class MultiAgentGraphTests(unittest.TestCase):
         self.assertEqual([item["source_id"] for item in selected], ["S1", "S2"])
         self.assertEqual([item["is_official"] for item in selected], [True, False])
 
+    def test_auditor_requested_page_wins_within_same_official_domain(self):
+        sources = [
+            {
+                "source_id": "E1",
+                "title": "Shallow landing page",
+                "url": "https://official.example/overview",
+                "content": "short",
+                "score": 0.9,
+            },
+            {
+                "source_id": "E2",
+                "title": "Detailed official guide",
+                "url": "https://docs.official.example/guide",
+                "content": "detailed evidence" * 100,
+                "score": 0.5,
+            },
+        ]
+
+        selected = _select_sources(
+            sources,
+            requested_ids=["E2"],
+            required_domains=["official.example"],
+            limit=1,
+        )
+
+        self.assertEqual(selected[0]["evidence_id"], "E2")
+
     def test_missing_official_domain_is_detected_for_repair(self):
         sources = [{"url": "https://secondary.example/article"}]
 

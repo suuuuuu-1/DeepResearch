@@ -47,7 +47,8 @@ class ResearchBrief(BaseModel):
     )
     required_domains: list[str] = Field(
         default_factory=list,
-        description="应优先覆盖的官方或一手来源域名",
+        max_length=2,
+        description="必须覆盖的1-2个政府、标准机构或一手官方域名；无硬性域名时留空",
     )
 
 
