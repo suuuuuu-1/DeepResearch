@@ -54,7 +54,7 @@ class ResearchBrief(BaseModel):
 class ResearchPlan(BaseModel):
     briefs: list[ResearchBrief] = Field(
         min_length=2,
-        max_length=3,
+        max_length=2,
         description="相互补充、避免重复的专家研究任务",
     )
     synthesis_requirements: list[str] = Field(
@@ -90,4 +90,22 @@ class SpecialistReport(BaseModel):
         default_factory=list,
         max_length=5,
         description="预算内仍无法获得可靠证据的缺口",
+    )
+
+
+class SynthesisAudit(BaseModel):
+    is_sufficient: bool = Field(description="当前多专家证据是否足以生成可靠报告")
+    missing_aspects: list[str] = Field(
+        default_factory=list,
+        max_length=5,
+        description="仍会实质影响最终回答的证据缺口",
+    )
+    selected_source_ids: list[str] = Field(
+        max_length=5,
+        description="最终报告最应使用的全局来源编号",
+    )
+    reason: str = Field(description="证据充分性、来源质量和冲突处理的审计理由")
+    repair_brief: ResearchBrief | None = Field(
+        default=None,
+        description="信息不足时用于一次定向修复的专家任务；充分时为null",
     )

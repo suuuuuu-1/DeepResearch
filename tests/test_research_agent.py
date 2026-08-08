@@ -44,7 +44,7 @@ class ResearchToolSessionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_search_extract_and_catalog_are_isolated(self):
         search_result = await self.session.web_search(
-            "official evidence",
+            ["official evidence"],
             ["official.example"],
         )
         extract_result = await self.session.extract_sources(
@@ -65,8 +65,8 @@ class ResearchToolSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.session.evidence_sources()), 2)
 
     async def test_tool_budgets_are_enforced(self):
-        await self.session.web_search("first")
-        second_search = await self.session.web_search("second")
+        await self.session.web_search(["first"])
+        second_search = await self.session.web_search(["second"])
         await self.session.extract_sources(["R1"], "focus")
         second_extract = await self.session.extract_sources(["R1"], "focus")
 
@@ -74,6 +74,22 @@ class ResearchToolSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("预算已用完", second_extract)
         self.assertEqual(len(self.search_requests), 1)
         self.assertEqual(len(self.extract_requests), 1)
+
+    async def test_search_queries_run_in_parallel_with_one_budget_per_query(self):
+        session = ResearchToolSession(
+            search_provider=self.session.search_provider,
+            extract_provider=self.session.extract_provider,
+            max_search_calls=2,
+            max_extract_calls=1,
+            max_sources=3,
+        )
+        await session.web_search(["official", "analysis"])
+
+        self.assertEqual(
+            [request[0] for request in self.search_requests],
+            ["official", "analysis"],
+        )
+        self.assertEqual(session.queries, ["official", "analysis"])
 
     def test_exposes_four_tools(self):
         self.assertEqual(
