@@ -26,6 +26,7 @@ build/
 # 测试
 .pytest_cache/
 *.log
+evals/results/
 
 # 系统
 .DS_Store

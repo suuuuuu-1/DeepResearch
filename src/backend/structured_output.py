@@ -1,4 +1,4 @@
-"""兼容原生 Anthropic 与第三方代理的结构化输出调用。"""
+"""增强结构化输出解析的稳定性。"""
 
 from typing import TypeVar
 
@@ -29,7 +29,7 @@ async def invoke_structured(
     prompt: str,
     schema: type[StructuredModel],
 ) -> StructuredModel:
-    """调用结构化输出，并兼容忽略 Anthropic tool_use 的 API 代理。"""
+    """调用结构化输出，并在标准解析为空时尝试文本JSON降级。"""
     parser = PydanticOutputParser(pydantic_object=schema)
     result = await llm.with_structured_output(
         schema,
@@ -40,7 +40,7 @@ async def invoke_structured(
     if isinstance(parsed, schema):
         return parsed
 
-    # 部分第三方代理会忽略强制 tool_use，但把 JSON 放在普通文本中。
+    # 某些异常响应可能没有生成可解析的 tool call，但普通文本中仍包含 JSON。
     raw = result.get("raw")
     raw_text = _message_text(raw)
     if raw_text:
@@ -49,7 +49,7 @@ async def invoke_structured(
         except Exception:
             pass
 
-    # 最后使用普通消息调用，避免持续依赖代理的 tool_use 兼容性。
+    # 最后使用普通消息调用，避免单次结构化输出异常直接中断工作流。
     fallback_prompt = (
         f"{prompt.rstrip()}\n\n"
         "严格只返回一个符合以下 JSON Schema 的 JSON 对象，不要使用 Markdown 代码块，"

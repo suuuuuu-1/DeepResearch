@@ -17,6 +17,13 @@ class Config:
     # 查询配置
     MIN_QUERIES = 3
     MAX_QUERIES = 5
+
+    # Agent研究预算
+    MAX_SPECIALISTS = 2
+    MAX_AGENT_TURNS = 2
+    MAX_AGENT_SEARCH_CALLS = 2
+    MAX_AGENT_EXTRACT_CALLS = 1
+    MAX_AGENT_SOURCES = 8
     
     # 超时配置
     SEARCH_TIMEOUT = 30
