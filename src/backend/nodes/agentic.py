@@ -12,7 +12,12 @@ from ..structured_output import invoke_structured
 from ..time_context import current_date_iso
 
 
-async def plan_agent_team(state: State) -> dict:
+# ============================================================
+# Public Node Functions (exported and used in graph.py)
+# ============================================================
+
+async def plan(state: State) -> dict:
+    """规划节点：将用户问题拆分为多个专家任务"""
     prompt = f"""
 你是DeepResearch Supervisor。请把用户问题拆成恰好2个相互补充、可以隔离并行执行的研究专家任务。
 
@@ -23,7 +28,7 @@ async def plan_agent_team(state: State) -> dict:
 1. 专家之间减少重复，合起来必须覆盖用户问题的所有核心部分
 2. 第一个专家负责问题主线、官方/一手来源和时间事实；第二个专家负责补充角度、取舍、冲突、限制或反例
 3. 比较类问题安排一致维度和数字条件检查；政策类问题安排官方原文与实施时间检查
-4. 只有第一个专家填写required_domains，最多2个，按“政府/监管/标准机构 > 官方技术文档 > 厂商资料”排序；第一个域名是必须覆盖的核心来源，第二个是优先来源。第二个专家必须留空以便开放检索
+4. 只有第一个专家填写required_domains，最多2个，按"政府/监管/标准机构 > 官方技术文档 > 厂商资料"排序；第一个域名是必须覆盖的核心来源，第二个是优先来源。第二个专家必须留空以便开放检索
 5. required_domains只允许填写官方一手域名：第一个最终必须覆盖，第二个用于提高来源多样性。新闻、咨询、测评、商业博客和内容聚合站一律不能填写
 6. 高风险或强数值问题优先识别公共机构/行业标准的一手域名，例如AGI分级框架使用deepmind.google、欧盟法规使用europa.eu、美国家庭能源使用energy.gov、Web/LLM安全使用owasp.org；例子只在主题相关时采用
 7. 每个专家最多3个子问题和2条互补起始查询，后续由专家自主选择工具
@@ -76,29 +81,8 @@ async def plan_agent_team(state: State) -> dict:
     }
 
 
-def _remap_report(report: dict, source_map: dict[str, str]) -> dict:
-    remapped = dict(report)
-    remapped["findings"] = [
-        {
-            **finding,
-            "source_ids": [
-                source_map[source_id]
-                for source_id in finding.get("source_ids", [])
-                if source_id in source_map
-            ],
-        }
-        for finding in report.get("findings", [])
-        if any(source_id in source_map for source_id in finding.get("source_ids", []))
-    ]
-    remapped["selected_source_ids"] = [
-        source_map[source_id]
-        for source_id in report.get("selected_source_ids", [])
-        if source_id in source_map
-    ]
-    return remapped
-
-
-async def run_specialists(state: State) -> dict:
+async def research(state: State) -> dict:
+    """研究节点：并行执行多个专家，收集证据并去重来源"""
     briefs = [ResearchBrief.model_validate(item) for item in state.get("research_plan", [])]
     if not briefs:
         return {
@@ -180,71 +164,8 @@ async def run_specialists(state: State) -> dict:
     }
 
 
-def _select_sources(
-    sources: list[dict],
-    requested_ids: list[str],
-    required_domains: list[str],
-    limit: int = 5,
-) -> list[dict]:
-    by_id = {source["source_id"]: source for source in sources}
-    selected_ids = []
-    requested_rank = {
-        source_id: index for index, source_id in enumerate(requested_ids)
-    }
-    for domain in required_domains:
-        matches = [
-            source
-            for source in sources
-            if (
-                (urlparse(source["url"]).hostname or "").lower() == domain
-                or (urlparse(source["url"]).hostname or "").lower().endswith(
-                    f".{domain}"
-                )
-            )
-        ]
-        match = max(
-            matches,
-            key=lambda source: (
-                source["source_id"] in requested_rank,
-                -requested_rank.get(source["source_id"], len(requested_ids)),
-                len(source.get("content", "")),
-                source.get("score", 0),
-            ),
-            default=None,
-        )
-        if match and match["source_id"] not in selected_ids:
-            selected_ids.append(match["source_id"])
-    for source_id in requested_ids:
-        if source_id in by_id and source_id not in selected_ids:
-            selected_ids.append(source_id)
-    for source in sorted(sources, key=lambda item: item.get("score", 0), reverse=True):
-        if source["source_id"] not in selected_ids:
-            selected_ids.append(source["source_id"])
-    selected = [by_id[source_id] for source_id in selected_ids[:limit]]
-    return [
-        {
-            **source,
-            "evidence_id": source["source_id"],
-            "source_id": f"S{index}",
-            "is_official": not _missing_domains([source], required_domains),
-        }
-        for index, source in enumerate(selected, 1)
-    ]
-
-
-def _missing_domains(sources: list[dict], required_domains: list[str]) -> list[str]:
-    hosts = {
-        (urlparse(source.get("url", "")).hostname or "").lower()
-        for source in sources
-    }
-    return [
-        domain
-        for domain in required_domains
-        if not any(host == domain or host.endswith(f".{domain}") for host in hosts)
-    ]
-
-
-async def audit_evidence(state: State) -> dict:
+async def reflect(state: State) -> dict:
+    """审计节点：验证证据质量，决定是否需要修复"""
     sources = state.get("research_sources", [])
     reports = state.get("specialist_reports", [])
     requirements = state.get("synthesis_requirements", [])
@@ -331,3 +252,95 @@ async def audit_evidence(state: State) -> dict:
             [repair_brief.model_dump()] if can_repair else []
         ),
     }
+
+
+# ============================================================
+# Private Helper Functions
+# ============================================================
+
+def _remap_report(report: dict, source_map: dict[str, str]) -> dict:
+    """将报告中的本地来源ID转换为全局ID"""
+    remapped = dict(report)
+    findings = []
+    for finding in remapped.get("findings", []):
+        remapped_ids = [
+            source_map.get(source_id, source_id)
+            for source_id in finding.get("source_ids", [])
+        ]
+        findings.append(
+            {
+                **finding,
+                "source_ids": remapped_ids,
+            }
+        )
+    remapped["findings"] = findings
+    remapped["selected_source_ids"] = [
+        source_map.get(source_id, source_id)
+        for source_id in remapped.get("selected_source_ids", [])
+    ]
+    return remapped
+
+
+def _select_sources(
+    sources: list[dict],
+    selected_ids: list[str],
+    required_domains: list[str],
+) -> list[dict]:
+    """
+    选择最终来源，优先保留required_domains和selected_ids中的来源。
+    最多返回5个来源。
+    """
+    by_id = {source["source_id"]: source for source in sources}
+    required_sources = []
+    selected_sources = []
+    other_sources = []
+
+    for source in sources:
+        domain = _extract_domain(source["url"])
+        is_required = any(
+            req_domain.lower() in domain.lower() for req_domain in required_domains
+        )
+        is_selected = source["source_id"] in selected_ids
+
+        if is_required:
+            required_sources.append(source)
+        elif is_selected:
+            selected_sources.append(source)
+        else:
+            other_sources.append(source)
+
+    final_sources = []
+    final_sources.extend(required_sources[:3])
+    remaining_slots = 5 - len(final_sources)
+    if remaining_slots > 0:
+        final_sources.extend(selected_sources[:remaining_slots])
+    remaining_slots = 5 - len(final_sources)
+    if remaining_slots > 0:
+        final_sources.extend(other_sources[:remaining_slots])
+
+    return final_sources
+
+
+def _extract_domain(url: str) -> str:
+    """从URL中提取域名"""
+    try:
+        parsed = urlparse(url)
+        domain = parsed.netloc.lower().removeprefix("www.")
+        return domain
+    except Exception:
+        return ""
+
+
+def _missing_domains(sources: list[dict], required_domains: list[str]) -> list[str]:
+    """检查哪些必需域名缺失"""
+    if not required_domains:
+        return []
+    found_domains = {_extract_domain(source["url"]) for source in sources}
+    missing = [
+        domain
+        for domain in required_domains
+        if not any(
+            domain.lower() in found_domain for found_domain in found_domains
+        )
+    ]
+    return missing

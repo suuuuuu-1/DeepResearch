@@ -1,12 +1,7 @@
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import END, START, StateGraph
+
+from .nodes import plan, reflect, research, verify, write
 from .state import State
-from .nodes import (
-    audit_evidence,
-    plan_agent_team,
-    run_specialists,
-    verify_report,
-    write_report,
-)
 
 
 def should_continue(state: State) -> str:
@@ -30,16 +25,16 @@ def create_graph():
     """
     构建 LangGraph 工作流
 
-    流程：START → Supervisor → 并行专家 → Evidence Auditor → 定向修复/Writer → Verifier
+    流程：START → plan → research → reflect → write → verify → END
     """
     workflow = StateGraph(State)
 
     # 添加节点
-    workflow.add_node("plan", plan_agent_team)
-    workflow.add_node("research", run_specialists)
-    workflow.add_node("reflect", audit_evidence)
-    workflow.add_node("write", write_report)
-    workflow.add_node("verify", verify_report)
+    workflow.add_node("plan", plan)
+    workflow.add_node("research", research)
+    workflow.add_node("reflect", reflect)
+    workflow.add_node("write", write)
+    workflow.add_node("verify", verify)
 
     # 连接节点
     workflow.add_edge(START, "plan")

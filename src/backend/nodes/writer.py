@@ -37,7 +37,7 @@ def _guard_source_attribution(report: str, sources: list[dict]) -> str:
     return "\n".join(guarded_lines)
 
 
-async def write_report(state: State) -> dict:
+async def write(state: State) -> dict:
     """
     基于搜索结果生成研究报告
 
@@ -105,7 +105,7 @@ URL: {result['url']}
     return {"draft_report": draft_report}
 
 
-async def verify_report(state: State) -> dict:
+async def verify(state: State) -> dict:
     """基于最终正文证据复核主笔草稿，阻断无证据主张进入最终报告。"""
     formatted_results = ""
     for result in state["search_results"]:

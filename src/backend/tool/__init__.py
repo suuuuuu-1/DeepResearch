@@ -1,4 +1,3 @@
-from .search import search, async_search
 from .web import (
     async_extract_web_pages,
     async_search_web,
@@ -7,8 +6,6 @@ from .web import (
 )
 
 __all__ = [
-    "search",
-    "async_search",
     "search_web",
     "async_search_web",
     "extract_web_pages",
