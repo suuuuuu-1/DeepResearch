@@ -3,9 +3,10 @@ from unittest.mock import patch
 
 from src.backend.agents import ResearchAgentOutput
 from src.backend.graph import create_graph, should_continue
-from src.backend.nodes.agentic import _missing_domains, _select_sources, run_specialists
+from src.backend.nodes.reflect import _missing_domains, _select_sources
+from src.backend.nodes.research import research
+from src.backend.nodes.verify import _guard_source_attribution
 from src.backend.schemas import ResearchBrief, SpecialistFinding, SpecialistReport
-from src.backend.nodes.writer import _guard_source_attribution
 
 
 class MultiAgentGraphTests(unittest.TestCase):
