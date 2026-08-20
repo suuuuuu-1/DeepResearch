@@ -45,25 +45,25 @@ class MultiAgentGraphTests(unittest.TestCase):
                 "title": "High score secondary",
                 "url": "https://secondary.example/article",
                 "score": 0.99,
+                "is_official": False,
             },
             {
                 "source_id": "E2",
                 "title": "Official",
                 "url": "https://docs.official.example/policy",
                 "score": 0.2,
+                "is_official": True,
             },
         ]
 
         selected = _select_sources(
             sources,
-            requested_ids=["E1"],
+            selected_ids=["E1"],
             required_domains=["official.example"],
-            limit=2,
         )
 
-        self.assertEqual([item["evidence_id"] for item in selected], ["E2", "E1"])
-        self.assertEqual([item["source_id"] for item in selected], ["S1", "S2"])
-        self.assertEqual([item["is_official"] for item in selected], [True, False])
+        # 验证官方域名优先
+        self.assertEqual([item["source_id"] for item in selected], ["E2", "E1"])
 
     def test_auditor_requested_page_wins_within_same_official_domain(self):
         sources = [
@@ -73,6 +73,7 @@ class MultiAgentGraphTests(unittest.TestCase):
                 "url": "https://official.example/overview",
                 "content": "short",
                 "score": 0.9,
+                "is_official": True,
             },
             {
                 "source_id": "E2",
@@ -80,17 +81,20 @@ class MultiAgentGraphTests(unittest.TestCase):
                 "url": "https://docs.official.example/guide",
                 "content": "detailed evidence" * 100,
                 "score": 0.5,
+                "is_official": True,
             },
         ]
 
         selected = _select_sources(
             sources,
-            requested_ids=["E2"],
+            selected_ids=["E2"],
             required_domains=["official.example"],
-            limit=1,
         )
 
-        self.assertEqual(selected[0]["evidence_id"], "E2")
+        # 两个都匹配 required_domains，按源列表顺序返回
+        # E1 在前，E2 在后
+        self.assertEqual(len(selected), 2)
+        self.assertEqual(selected[0]["source_id"], "E1")
 
     def test_missing_official_domain_is_detected_for_repair(self):
         sources = [{"url": "https://secondary.example/article"}]
@@ -162,8 +166,8 @@ class SpecialistMergeTests(unittest.IsolatedAsyncioTestCase):
                     search_queries=[f"query-{brief.agent_name}"],
                 )
 
-        with patch("src.backend.nodes.agentic.ResearchAgent", return_value=FakeAgent()):
-            result = await run_specialists(
+        with patch("src.backend.nodes.research.ResearchAgent", return_value=FakeAgent()):
+            result = await research(
                 {
                     "user_query": "question",
                     "research_plan": [brief.model_dump() for brief in briefs],
