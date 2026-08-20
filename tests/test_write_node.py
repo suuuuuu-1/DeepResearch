@@ -68,8 +68,9 @@ class TestWriteNode(unittest.IsolatedAsyncioTestCase):
             # 验证调用了 ainvoke
             self.assertTrue(mock_llm.ainvoke.called)
             call_args = mock_llm.ainvoke.call_args[0][0]
-            # Agentic prompt 包含 synthesis_requirements
-            self.assertIn("synthesis_requirements", call_args)
+            # Agentic prompt 包含 "最终综合要求"（中文）
+            self.assertIn("最终综合要求", call_args)
+            self.assertIn("Synthesize findings", call_args)
 
     async def test_write_uses_simple_prompt_without_specialists(self):
         """测试写作节点在没有专家报告时使用简单 prompt"""

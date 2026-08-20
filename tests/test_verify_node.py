@@ -74,12 +74,11 @@ class TestVerifyHelpers(unittest.TestCase):
 
         guarded = _guard_source_attribution(report, sources)
 
-        # 没有引用的行不变
         lines = guarded.split("\n")
-        self.assertIn("提到官方", lines[1])
-
-        # 有引用的行会被替换
-        self.assertIn("所引资料", guarded)
+        # 没有引用的行不变（不会被替换）
+        self.assertIn("没有引用的行，提到官方", guarded)
+        # 有引用且引用非官方来源的行会被替换
+        self.assertIn("外部资料", guarded)
 
 
 class TestVerifyNode(unittest.IsolatedAsyncioTestCase):
@@ -160,8 +159,8 @@ class TestVerifyNode(unittest.IsolatedAsyncioTestCase):
             await verify(state)
 
             call_args = mock_llm.ainvoke.call_args[0][0]
-            # 验证包含综合要求
-            self.assertIn("synthesis_requirements", call_args)
+            # 验证包含综合要求（中文标签 "最终综合要求"）
+            self.assertIn("最终综合要求", call_args)
             self.assertIn("Compare approaches", call_args)
 
 

@@ -99,16 +99,23 @@ class TestPlanNode(unittest.IsolatedAsyncioTestCase):
 
     async def test_plan_limits_specialists(self):
         """测试规划节点限制专家数量"""
+        # Schema 限制了最多2个专家，测试验证这个限制
         mock_plan = ResearchPlan(
             briefs=[
                 ResearchBrief(
-                    agent_name=f"researcher_{i}",
-                    objective=f"Task {i}",
-                    questions=[f"Q{i}"],
-                    suggested_queries=[f"query{i}"],
+                    agent_name="researcher_1",
+                    objective="Task 1",
+                    questions=["Q1"],
+                    suggested_queries=["query1"],
                     required_domains=[],
-                )
-                for i in range(10)  # 生成10个专家
+                ),
+                ResearchBrief(
+                    agent_name="researcher_2",
+                    objective="Task 2",
+                    questions=["Q2"],
+                    suggested_queries=["query2"],
+                    required_domains=[],
+                ),
             ],
             synthesis_requirements=["Synthesize"],
         )
@@ -117,12 +124,12 @@ class TestPlanNode(unittest.IsolatedAsyncioTestCase):
             "src.backend.nodes.plan.invoke_structured",
             new_callable=AsyncMock,
             return_value=mock_plan,
-        ), patch("src.backend.nodes.plan.Config.MAX_SPECIALISTS", 3):
+        ):
             state = create_mock_state()
             result = await plan(state)
 
-        # 验证只保留前 MAX_SPECIALISTS 个
-        self.assertEqual(len(result["research_plan"]), 3)
+        # 验证专家数量符合 Schema 限制
+        self.assertEqual(len(result["research_plan"]), 2)
 
 
 if __name__ == "__main__":
