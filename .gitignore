@@ -38,3 +38,5 @@ interview-prep/
 # 本地接口调试文件（可能包含API Key）
 test.http
 *.http
+.coverage
+htmlcov/
